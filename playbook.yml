@@ -1,0 +1,40 @@
+---
+- name: Copy and run distro detection script on all hosts
+  hosts: all
+  gather_facts: false
+  vars:
+    script_dest: /usr/local/bin/detect_distro.sh
+
+  tasks:
+    - name: Ensure destination directory exists
+      ansible.builtin.file:
+        path: "{{ script_dest | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy distro detection script
+      ansible.builtin.copy:
+        src: files/detect_distro.sh
+        dest: "{{ script_dest }}"
+        mode: "0755"
+        owner: root
+        group: root
+
+    - name: Verify /etc/os-release exists
+      ansible.builtin.stat:
+        path: /etc/os-release
+      register: osrel
+
+    - name: Fail if /etc/os-release is missing
+      ansible.builtin.fail:
+        msg: "/etc/os-release not found on this host"
+      when: not osrel.stat.exists
+
+    - name: Run distro detection script
+      ansible.builtin.command: "{{ script_dest }}"
+      register: distro_out
+      changed_when: false
+
+    - name: Show distro information
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} -> {{ distro_out.stdout_lines | join(', ') }}"
